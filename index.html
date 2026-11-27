@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CYBER-SEC LAB // 패스워드 엔트로피 분석 및 브루트포스 시뮬레이터</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header / HUD -->
+    <header class="hud-header">
+      <div class="brand">
+        <div class="brand-badge">
+          <span class="pulse-dot"></span>
+          <span>SEC-OPS // CRYPTO ANALYZER v2.4</span>
+        </div>
+        <h1>패스워드 엔트로피 분석 &amp; 브루트포스 시뮬레이터</h1>
+        <p class="subtitle">
+          Web Crypto API 기반 실시간 SHA-256 해싱, 정보 이론 엔트로피(Bits) 산출 및 4자리 PIN 무차별 대입 공격 시연
+        </p>
+      </div>
+      <div class="hud-status">
+        <div class="status-pill" id="cryptoStatusPill">
+          <span class="status-led active" id="cryptoLed"></span>
+          <span id="cryptoStatusText">WEB CRYPTO API: READY</span>
+        </div>
+        <div class="status-pill">
+          <span class="mono-label">HASH ALGO:</span>
+          <span class="accent-cyan">SHA-256 (256-bit)</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <!-- LEFT / TOP PANEL: Password Entropy & SHA-256 Analyzer -->
+      <section class="panel analyzer-panel" aria-labelledby="analyzer-title">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="module-tag">MODULE 01 // ENTROPY &amp; HASH</span>
+            <h2 id="analyzer-title">실시간 비밀번호 엔트로피 &amp; SHA-256 분석</h2>
+          </div>
+          <div class="security-grade-badge" id="gradeBadge" data-level="none">대기 중</div>
+        </div>
+
+        <!-- Password Input -->
+        <div class="input-section">
+          <label for="passwordInput" class="field-label">
+            <span>분석할 비밀번호 입력</span>
+            <span class="field-hint" id="charCountLabel">0자 / 0 bytes (UTF-8)</span>
+          </label>
+          <div class="password-input-wrap">
+            <input
+              type="text"
+              id="passwordInput"
+              class="cyber-input"
+              placeholder="비밀번호를 입력하세요 (예: P@ssw0rd!2026)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="icon-btn" id="toggleMaskBtn" title="비밀번호 가리기/보기" aria-label="비밀번호 가리기/보기">
+              <span id="maskBtnText">MASK</span>
+            </button>
+            <button type="button" class="icon-btn accent" id="generatePassBtn" title="강력한 무작위 비밀번호 생성">
+              랜덤 생성
+            </button>
+            <button type="button" class="icon-btn danger" id="clearPassBtn" title="입력 초기화">
+              지우기
+            </button>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="preset-row">
+            <span class="preset-label">테스트 프리셋:</span>
+            <button type="button" class="preset-chip" data-pass="1234">1234</button>
+            <button type="button" class="preset-chip" data-pass="password">password</button>
+            <button type="button" class="preset-chip" data-pass="P@ssw0rd!">P@ssw0rd!</button>
+            <button type="button" class="preset-chip" data-pass="K9#vQ2!mLp7$zX4">K9#vQ2!mLp7$zX4</button>
+            <button type="button" class="preset-chip" data-pass="correct-horse-battery-staple">correct-horse-battery-staple</button>
+          </div>
+        </div>
+
+        <!-- Entropy Strength Bar & Core Metrics -->
+        <div class="strength-meter-block">
+          <div class="strength-bar-track">
+            <div class="strength-bar-fill" id="strengthBarFill"></div>
+          </div>
+          <div class="strength-meta">
+            <span id="strengthDesc">비밀번호를 입력하면 실시간으로 정보 엔트로피와 취약점을 분석합니다.</span>
+            <span class="entropy-big" id="entropyBitsBig">0.00 bits</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">정보 엔트로피 (<em>H</em> = <em>L</em> &times; log<sub>2</sub><em>R</em>)</span>
+            <strong class="metric-value accent-cyan" id="metricEntropy">0.00 bits</strong>
+            <span class="metric-sub" id="metricEntropyFormula">L=0, R=0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">문자 풀 크기 (Pool Size, <em>R</em>)</span>
+            <strong class="metric-value" id="metricPoolSize">0</strong>
+            <span class="metric-sub" id="metricPoolDetail">감지된 문자군 없음</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">총 경우의 수 (<em>R</em><sup><em>L</em></sup>)</span>
+            <strong class="metric-value accent-green" id="metricCombinations">0</strong>
+            <span class="metric-sub" id="metricCombinationsSci">탐색 공간 크기</span>
+          </div>
+        </div>
+
+        <!-- Detected Character Sets -->
+        <div class="charset-strip" id="charsetStrip">
+          <div class="charset-pill" data-set="lower">
+            <span class="dot"></span> 소문자 (a-z, 26)
+          </div>
+          <div class="charset-pill" data-set="upper">
+            <span class="dot"></span> 대문자 (A-Z, 26)
+          </div>
+          <div class="charset-pill" data-set="digit">
+            <span class="dot"></span> 숫자 (0-9, 10)
+          </div>
+          <div class="charset-pill" data-set="symbol">
+            <span class="dot"></span> 특수문자 (32)
+          </div>
+          <div class="charset-pill" data-set="unicode">
+            <span class="dot"></span> 비ASCII/유니코드
+          </div>
+        </div>
+
+        <!-- Pattern Warning Box -->
+        <div class="pattern-alert" id="patternAlert" hidden>
+          <span class="alert-icon">!</span>
+          <span id="patternAlertText"></span>
+        </div>
+
+        <!-- 1) Real-time SHA-256 Output -->
+        <div class="hash-box">
+          <div class="hash-header">
+            <div>
+              <span class="section-mini-title">실시간 SHA-256 해시 다이제스트 (Web Crypto API)</span>
+              <span class="avalanche-badge" id="avalancheBadge">눈사태 효과: 대기 중</span>
+            </div>
+            <button type="button" class="copy-btn" id="copyHashBtn" disabled>해시 복사</button>
+          </div>
+          <div class="hash-output mono" id="sha256Output">입력을 기다리는 중...</div>
+          <div class="hash-bytes-bar" id="hashBytesBar" aria-hidden="true"></div>
+        </div>
+
+        <!-- 2) Estimated Crack Times -->
+        <div class="crack-time-section">
+          <div class="section-header-row">
+            <span class="section-mini-title">공격 환경별 예상 해킹 소요 시간 (평균 탐색 <em>N</em>/2 기준)</span>
+            <span class="field-hint">최악의 경우(<em>N</em>)는 평균의 2배</span>
+          </div>
+          <div class="crack-grid" id="crackGrid">
+            <div class="crack-card">
+              <div class="crack-env">
+                <span class="env-name">온라인 로그인 대입</span>
+                <span class="env-speed">100 회/초 (속도 제한)</span>
+              </div>
+              <div class="crack-duration" id="timeOnline">-</div>
+            </div>
+            <div class="crack-card">
+              <div class="crack-env">
+                <span class="env-name">단일 CPU 오프라인</span>
+                <span class="env-speed">1,000만 회/초 (10<sup>7</sup>/s)</span>
+              </div>
+              <div class="crack-duration" id="timeCpu">-</div>
+            </div>
+            <div class="crack-card highlight">
+              <div class="crack-env">
+                <span class="env-name">고성능 GPU 리그 (8x RTX 4090)</span>
+                <span class="env-speed">1,000억 회/초 (10<sup>11</sup>/s)</span>
+              </div>
+              <div class="crack-duration" id="timeGpu">-</div>
+            </div>
+            <div class="crack-card">
+              <div class="crack-env">
+                <span class="env-name">초대규모 분산 클러스터</span>
+                <span class="env-speed">10조 회/초 (10<sup>13</sup>/s)</span>
+              </div>
+              <div class="crack-duration" id="timeCluster">-</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT / BOTTOM PANEL: 4-Digit PIN Brute-Force Simulator -->
+      <section class="panel simulator-panel" aria-labelledby="sim-title">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="module-tag danger-tag">MODULE 02 // LIVE BRUTE-FORCE</span>
+            <h2 id="sim-title">4자리 숫자 PIN 브루트포스 시연기</h2>
+          </div>
+          <div class="sim-state-badge" id="simStateBadge" data-state="idle">IDLE</div>
+        </div>
+
+        <p class="sim-intro">
+          설정한 4자리 숫자(<code>0000</code>~<code>9999</code>)를 <strong>SHA-256으로 해싱</strong>해 잠근 뒤,
+          공격자가 <code>0000</code>부터 순차 대입하며 실제 SHA-256 해시를 비교해 비밀번호를 찾아내는 과정을 시연합니다.
+        </p>
+
+        <!-- PIN Setup Row -->
+        <div class="pin-setup-box">
+          <div class="pin-input-group">
+            <label for="pinInput" class="field-label">타겟 4자리 PIN 설정 (0000~9999)</label>
+            <div class="pin-controls-row">
+              <input
+                type="text"
+                id="pinInput"
+                class="cyber-input pin-input"
+                maxlength="4"
+                inputmode="numeric"
+                value="7392"
+                placeholder="0000"
+                autocomplete="off"
+              />
+              <button type="button" class="icon-btn" id="randomPinBtn">무작위 PIN</button>
+              <button type="button" class="preset-chip pin-preset" data-pin="0000">0000</button>
+              <button type="button" class="preset-chip pin-preset" data-pin="1234">1234</button>
+              <button type="button" class="preset-chip pin-preset" data-pin="5048">5048</button>
+              <button type="button" class="preset-chip pin-preset" data-pin="9999">9999</button>
+            </div>
+            <span class="pin-error" id="pinError" hidden>0~9 숫자 4자리를 정확히 입력해주세요.</span>
+          </div>
+
+          <div class="target-hash-box">
+            <span class="section-mini-title">TARGET SHA-256 (잠긴 타겟 해시)</span>
+            <div class="mono target-hash-val" id="targetPinHash">계산 중...</div>
+          </div>
+        </div>
+
+        <!-- Speed & Action Controls -->
+        <div class="sim-toolbar">
+          <div class="speed-selector" role="group" aria-label="시뮬레이션 속도 선택">
+            <span class="preset-label">연산 속도:</span>
+            <button type="button" class="speed-btn" data-speed="slow">관찰 (~180/s)</button>
+            <button type="button" class="speed-btn active" data-speed="fast">고속 시연 (~3,000/s)</button>
+            <button type="button" class="speed-btn" data-speed="max">MAX (실시간 전수)</button>
+          </div>
+          <div class="sim-actions">
+            <button type="button" class="action-btn primary" id="startSimBtn">
+              ▶ 브루트포스 시작
+            </button>
+            <button type="button" class="action-btn secondary" id="pauseSimBtn" disabled>
+              ⏸ 일시정지
+            </button>
+            <button type="button" class="action-btn ghost" id="resetSimBtn">
+              ↺ 초기화
+            </button>
+          </div>
+        </div>
+
+        <!-- High-Speed Odometer / Counter Display -->
+        <div class="cracking-stage" id="crackingStage">
+          <div class="odometer-wrap">
+            <span class="odometer-label">CURRENT ATTEMPT CANDIDATE</span>
+            <div class="odometer-digits" id="odometerDigits" aria-live="off">
+              <span class="digit-box">0</span>
+              <span class="digit-box">0</span>
+              <span class="digit-box">0</span>
+              <span class="digit-box">0</span>
+            </div>
+            <div class="candidate-hash-row">
+              <span class="mono-label">TRY HASH:</span>
+              <span class="mono candidate-hash" id="candidateHashDisplay">----------------------------------------------------------------</span>
+            </div>
+          </div>
+
+          <!-- Progress & Telemetry -->
+          <div class="sim-progress-wrap">
+            <div class="sim-progress-header">
+              <span>탐색 진행률 (<span id="attemptCountDisplay">0</span> / 10,000)</span>
+              <span class="accent-cyan mono" id="progressPercentDisplay">0.00%</span>
+            </div>
+            <div class="sim-progress-track">
+              <div class="sim-progress-fill" id="simProgressFill"></div>
+            </div>
+          </div>
+
+          <div class="telemetry-grid">
+            <div class="telemetry-item">
+              <span class="t-label">시도 횟수</span>
+              <strong class="t-val mono" id="teleAttempts">0 회</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="t-label">경과 시간</span>
+              <strong class="t-val mono" id="teleElapsed">0.000 초</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="t-label">처리 속도</span>
+              <strong class="t-val mono accent-cyan" id="teleRate">0 H/s</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="t-label">탐색 공간</span>
+              <strong class="t-val mono">10⁴ (13.29 bits)</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Crack Result Banner -->
+        <div class="crack-result-banner" id="crackResultBanner" hidden>
+          <div class="result-badge">MATCH FOUND // ACCESS GRANTED</div>
+          <div class="result-main">
+            <div>
+              <span class="result-label">해독된 PIN 번호</span>
+              <strong class="result-pin mono" id="crackedPinValue">----</strong>
+            </div>
+            <div class="result-stats">
+              <div id="crackedSummaryText"></div>
+              <div class="mono result-hash-match" id="crackedHashMatch"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Attack Terminal Log -->
+        <div class="terminal-box">
+          <div class="terminal-header">
+            <span>ATTACK LOG // BRUTEFORCE STREAM</span>
+            <span class="mono-label">0000 → 9999</span>
+          </div>
+          <div class="terminal-log" id="terminalLog" role="log" aria-live="polite">
+            <div class="log-line muted">[SYSTEM] 4자리 PIN 브루트포스 모듈 준비 완료. '브루트포스 시작'을 누르세요.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Web Crypto API (<code>crypto.subtle.digest('SHA-256')</code>) 로컬 브라우저 연산 — 입력된 비밀번호는 외부로 전송되지 않습니다.</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
